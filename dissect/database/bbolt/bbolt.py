@@ -132,7 +132,7 @@ class Page:
         if i >= self.count or i < 0:
             raise ValueError(f"invalid inode number: got {i}, should be 0-{self.count - 1}")
 
-        offset = self.offset + self.page.size + (i * 16)
+        offset = self.offset + len(c_bbolt.Page) + (i * 16)
 
         if self.flags == PageFlag.Leaf:
             return InodeLeaf(self, c_bbolt.leafPageElement, offset)
@@ -148,7 +148,7 @@ class Page:
         References:
             - internal/common/inode.go @ ReadInodeFromPage
         """
-        offset = self.offset + self.page.size
+        offset = self.offset + len(c_bbolt.Page)
         for i in range(self.count):
             element_offset = offset + (i * 16)
 
