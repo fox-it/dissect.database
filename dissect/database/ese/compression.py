@@ -15,15 +15,15 @@ _XPRESS_HEADER_SIZE: Final = 3
 """Scheme byte + u16 LE uncompressed size."""
 
 _XPRESS9_HEADER_SIZE: Final = 5
-"""Scheme byte + u32 LE plaintext CRC-32C."""
+"""Scheme byte + u32 LE plaintext CRC-32C (``Xpress9Header``)."""
 
 _XPRESS10_HEADER: Final = struct.Struct("<BHIQ")
 _XPRESS10_HEADER_SIZE: Final = 15
-"""Scheme byte + u16 LE size + u32 LE CRC-32C + u64 LE CRC-64."""
+"""Scheme byte + u16 LE size + u32 LE CRC-32C + u64 LE CRC-64 (``Xpress10Header``)."""
 
 _LZ4_HEADER: Final = struct.Struct("<BH")
 _LZ4_HEADER_SIZE: Final = 3
-"""Scheme byte + u16 LE uncompressed size."""
+"""Scheme byte + u16 LE uncompressed size (``Lz4Header``)."""
 
 
 def decompress(buf: bytes, *, verify: bool = True) -> bytes:
@@ -84,27 +84,25 @@ def decompress_size(buf: bytes) -> int | None:
     identifier = buf[0] >> 3
 
     if identifier == COMPRESSION_SCHEME.COMPRESS_7BITASCII:
-        # Low 3 header bits hold the valid bit count of the final packed byte
-        # (ErrDecompress7BitAscii_); the rest are full 8-bit bytes.
+        # Low 3 header bits hold the valid bit count of the final packed byte; the rest are full 8-bit bytes.
+        # https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2131-L2137
         return ((len(buf) - 2) * 8 + (buf[0] & 7) + 1) // 7
 
     if identifier == COMPRESSION_SCHEME.COMPRESS_7BITUNICODE:
         return 2 * (((len(buf) - 2) * 8 + (buf[0] & 7) + 1) // 7)
 
-    if identifier == COMPRESSION_SCHEME.COMPRESS_XPRESS:
-        return _H.unpack_from(buf, 1)[0]
+    if identifier in (
+        COMPRESSION_SCHEME.COMPRESS_XPRESS,
+        COMPRESSION_SCHEME.COMPRESS_XPRESS10,
+        COMPRESSION_SCHEME.COMPRESS_LZ4,
+    ):
+        return cast("int", _H.unpack_from(buf, 1)[0])
 
     if identifier == COMPRESSION_SCHEME.COMPRESS_SCRUB:
         raise ValueError("Record is a SCRUB erase marker: no decompressed size")
 
     if identifier == COMPRESSION_SCHEME.COMPRESS_XPRESS9:
         return lzxpress9.decompressed_size(buf[_XPRESS9_HEADER_SIZE:])
-
-    if identifier == COMPRESSION_SCHEME.COMPRESS_XPRESS10:
-        return _H.unpack_from(buf, 1)[0]
-
-    if identifier == COMPRESSION_SCHEME.COMPRESS_LZ4:
-        return _H.unpack_from(buf, 1)[0]
 
     return None
 
@@ -116,7 +114,7 @@ def _decompress_xpress(buf: bytes, *, verify: bool = True) -> bytes:
     header's declared uncompressed size.
 
     References:
-        - ``ErrDecompressXpress_`` in compression.cxx
+        - https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2316-L2327
     """
     declared = _H.unpack_from(buf, 1)[0]
     plaintext = lzxpress.decompress(buf[_XPRESS_HEADER_SIZE:], declared)
@@ -132,7 +130,7 @@ def _decompress_xpress9(buf: bytes, *, verify: bool = True) -> bytes:
     the value stored in the header.
 
     References:
-        - ``ErrDecompressXpress9_`` in compression.cxx
+        - https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2458-L2465
     """
     stored_crc = _I.unpack_from(buf, 1)[0]
     plaintext = lzxpress9.decompress(buf[_XPRESS9_HEADER_SIZE:])
@@ -148,7 +146,8 @@ def _decompress_xpress10(buf: bytes, *, verify: bool = True) -> bytes:
     and the CRC-32C of the plaintext.
 
     References:
-        - ``ErrDecompressXpress10_`` in compression.cxx
+        - https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2581-L2593
+        - https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2615-L2619
     """
     _, size, stored_crc32, stored_crc64 = _XPRESS10_HEADER.unpack_from(buf)
     payload = buf[_XPRESS10_HEADER_SIZE:]
@@ -170,7 +169,7 @@ def _decompress_lz4(buf: bytes) -> bytes:
     LZ4 carries no checksum, so there is nothing to verify.
 
     References:
-        - ``ErrDecompressLz4_`` in compression.cxx
+        - https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2643-L2699
     """
     _, size = _LZ4_HEADER.unpack_from(buf)
     return cast("bytes", lz4.decompress(buf[_LZ4_HEADER_SIZE:], size))
