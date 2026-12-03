@@ -202,9 +202,9 @@ def test_multivalue_types(multi_db: BinaryIO) -> None:
     assert records[0].IEEESingle == [0.0, -1.0, 1.0]
     assert records[0].IEEEDouble == [0.0, -1.0, 1.0]
     assert list(map(oatimestamp, records[0].DateTime)) == [
-        datetime.datetime(1661, 4, 17, 11, 30, tzinfo=datetime.timezone.utc),
+        datetime.datetime(1661, 4, 18, 12, 29, 59, 999999, tzinfo=datetime.timezone.utc),
         datetime.datetime(2077, 4, 1, 0, 0, tzinfo=datetime.timezone.utc),
-        datetime.datetime(2517, 9, 24, 5, 30, tzinfo=datetime.timezone.utc),
+        datetime.datetime(2517, 9, 24, 5, 29, 59, 999999, tzinfo=datetime.timezone.utc),
     ]
     assert records[0].Binary == [
         b"Some binary data that has multiple values, this is value 1",

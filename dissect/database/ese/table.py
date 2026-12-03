@@ -215,7 +215,7 @@ class Table:
             if len(chunk) != next_chunk_offset - chunk_offset:
                 chunk = compression.decompress(chunk)
             buf.append(chunk)
-            chunk_offset += next_chunk_offset
+            chunk_offset = next_chunk_offset
 
         return b"".join(buf)
 
