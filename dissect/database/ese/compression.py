@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import struct
-from typing import Final, cast
+from typing import Final
 
 from dissect.util.compression import lz4, lzxpress, lzxpress9, sevenbit
 from dissect.util.hash import crc32c, crc64c
@@ -96,7 +96,7 @@ def decompress_size(buf: bytes) -> int | None:
         COMPRESSION_SCHEME.COMPRESS_XPRESS10,
         COMPRESSION_SCHEME.COMPRESS_LZ4,
     ):
-        return cast("int", _H.unpack_from(buf, 1)[0])
+        return _H.unpack_from(buf, 1)[0]
 
     if identifier == COMPRESSION_SCHEME.COMPRESS_SCRUB:
         raise ValueError("Record is a SCRUB erase marker: no decompressed size")
