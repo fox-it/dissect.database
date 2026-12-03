@@ -155,7 +155,7 @@ def _decompress_xpress10(buf: bytes, *, verify: bool = True) -> bytes:
     if verify and (actual_crc64 := crc64c.crc64c(payload)) != stored_crc64:
         raise ValueError(f"XPRESS10 payload CRC-64 mismatch: 0x{stored_crc64:016x} vs 0x{actual_crc64:016x}")
 
-    plaintext = cast("bytes", lz4.decompress(payload, size))
+    plaintext = lz4.decompress(payload, size)
 
     if verify and (actual_crc32 := crc32c.crc32c(plaintext)) != stored_crc32:
         raise ValueError(f"XPRESS10 plaintext CRC-32C mismatch: 0x{stored_crc32:08x} vs 0x{actual_crc32:08x}")
@@ -172,4 +172,4 @@ def _decompress_lz4(buf: bytes) -> bytes:
         - https://github.com/microsoft/Extensible-Storage-Engine/blob/7030fe7407615160e54d152e4ef704eede2fdd7e/dev/ese/src/ese/compression.cxx#L2643-L2699
     """
     _, size = _LZ4_HEADER.unpack_from(buf)
-    return cast("bytes", lz4.decompress(buf[_LZ4_HEADER_SIZE:], size))
+    return lz4.decompress(buf[_LZ4_HEADER_SIZE:], size)
