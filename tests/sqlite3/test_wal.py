@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3 as stdlib_sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
@@ -198,3 +199,38 @@ def test_wal_page_count() -> None:
     assert db.wal.highest_page_num == 4
     assert db.header.page_count == 2
     assert db.page_count == 4
+
+
+@pytest.mark.parametrize("state", ["only-header", "old-frames", "unfinished-commit"])
+def test_wal_without_valid_commit(tmp_path: Path, state: str) -> None:
+    """Test that a WAL without a valid commit leaves the database readable."""
+    live = tmp_path / "live.db"
+    conn = stdlib_sqlite3.connect(live)
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("CREATE TABLE test (id INTEGER PRIMARY KEY, value TEXT)")
+    conn.commit()
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.executemany("INSERT INTO test (value) VALUES (?)", [(f"row {i}",) for i in range(500)])
+    conn.commit()
+    conn.execute("PRAGMA wal_checkpoint(FULL)")
+
+    db = tmp_path / "copy.db"
+    db.write_bytes(live.read_bytes())
+    wal = bytearray(live.with_name("live.db-wal").read_bytes())
+    conn.close()
+
+    if state == "only-header":
+        wal = wal[:32]
+    elif state == "old-frames":
+        # A restarted WAL gets new salts in its header, frames that are not overwritten yet keep the old ones
+        wal[16:24] = bytes(b ^ 0xFF for b in wal[16:24])
+    else:
+        # Only the first frame of a commit that has more of them
+        page_size = int.from_bytes(wal[8:12], "big")
+        wal = wal[: 32 + 24 + page_size]
+    db.with_name("copy.db-wal").write_bytes(wal)
+
+    with sqlite3.SQLite3(db) as s:
+        assert s.wal.highest_page_num == 0
+        assert s.page_count == s.header.page_count
+        assert [row.value for row in s.table("test").rows()] == [f"row {i}" for i in range(500)]
