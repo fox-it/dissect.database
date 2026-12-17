@@ -25,8 +25,8 @@ classifiers = [
   "Topic :: Utilities",
 ]
 dependencies = [
-    "dissect.cstruct>=4,<5",
-    "dissect.util>=3.24,<4",
+    "dissect.cstruct>=5.0.dev,<6",
+    "dissect.util>=3.25.dev24,<4",  # TODO: update on release!
 ]
 dynamic = ["version"]
 
@@ -41,8 +41,8 @@ full = [
 ]
 dev = [
     "dissect.database[full]",
-    "dissect.cstruct>=4.0.dev,<5.0.dev",
-    "dissect.util>=3.24,<4.0.dev",
+    "dissect.cstruct>=5.0.dev,<6.0.dev",
+    "dissect.util>=3.25.dev,<4.0.dev",
 ]
 
 [dependency-groups]
