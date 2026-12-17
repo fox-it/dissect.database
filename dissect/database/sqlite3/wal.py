@@ -199,7 +199,7 @@ class Frame:
     def __repr__(self) -> str:
         return f"<Frame page_number={self.page_number} page_count={self.page_count}>"
 
-    def is_valid(self, validate_checksums: bool = True) -> bool:
+    def is_valid(self, validate_checksums: bool = False) -> bool:
         """Return whether the frame is valid by comparing its salt values and optionally verifying the checksum.
 
         A frame is valid if:
