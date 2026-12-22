@@ -4,6 +4,8 @@ A Dissect module implementing parsers for various database formats, including:
 
 - Berkeley DB, used for example in older RPM databases
 - Microsofts Extensible Storage Engine (ESE), used for example in Active Directory, Exchange and Windows Update
+- Microsoft Outlook Personal Folder Files (PFF), used for the PST and OST files of Outlook, see
+  [the format and implementation](https://github.com/fox-it/dissect.database/blob/main/dissect/database/pff/README.md)
 - SQLite3, commonly used by applications to store configuration data
 
 For more information, please see [the documentation](https://docs.dissect.tools/en/latest/projects/dissect.database/index.html).
@@ -30,6 +32,7 @@ Some CLI tools related to specific databases exists. These tools allow you to du
 | `dissect-certlog`  | Windows [AD CS database](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/active-directory-certificate-services-overview) database.                |
 | `dissect-rpm`      | [Red Hat Package Manager](https://rpm.org/) database.                                                                                                             |
 | `dissect-impacket` | Impacket compatibility shim for `secretsdump.py`.                                                                                                                 |
+| `dissect-pff`      | Microsoft Outlook archives (PST and OST files), can also export messages to EML files.                                                                            |
 
 ### Impacket compatibility shim for secretsdump.py
 
