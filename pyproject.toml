@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dissect.database"
-description = "A Dissect module implementing parsers for various database formats, including Berkeley DB, Microsofts Extensible Storage Engine (ESE) and SQLite3"
+description = "A Dissect module implementing parsers for various database formats, including Berkeley DB, Microsofts Extensible Storage Engine (ESE), Microsoft Outlook Personal Folder Files (PFF) and SQLite3"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -73,6 +73,7 @@ dissect-sru = "dissect.database.ese.tools.sru:main"
 dissect-certlog = "dissect.database.ese.tools.certlog:main"
 dissect-rpm = "dissect.database.bsd.tools.rpm:main"
 dissect-impacket = "dissect.database.ese.tools.impacket:main"
+dissect-pff = "dissect.database.pff.tools.pff:main"
 
 [tool.ruff]
 line-length = 120
