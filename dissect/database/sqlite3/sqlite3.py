@@ -345,6 +345,11 @@ class Table:
         self.primary_key, columns, _ = parse_table_columns_constraints(sql)
         self.columns = [Column(name, description) for name, description in columns]
 
+        # Only a primary key of the type INTEGER is an alias for the row number, others can be NULL
+        self._row_number_column = self.primary_key
+        if "INTEGER" not in dict(columns).get(self.primary_key, "INTEGER").upper():
+            self._row_number_column = None
+
     def __repr__(self) -> str:
         return f"<Table name={self.name} page={self.page}>"
 
@@ -378,10 +383,10 @@ class Row:
         self._cell = cell
         self._values, self._unknowns = self._match_columns_to_values(table.columns, cell.values)
 
-        # If there is no primary key or the primary key is a compound key,
-        # primary_key will be None, but then all (primary key) columns will
+        # If there is no primary key, or if it is a compound key or not an
+        # INTEGER, this will be None, but then all (primary key) columns will
         # already have a value assigned.
-        primary_key = table.primary_key
+        primary_key = table._row_number_column
         if primary_key and self._values.get(primary_key, None) is None and self._cell.key is not None:
             self._values[primary_key] = self._cell.key
 
