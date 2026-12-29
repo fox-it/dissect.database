@@ -4,6 +4,7 @@ A Dissect module implementing parsers for various database formats, including:
 
 - Berkeley DB, used for example in older RPM databases
 - Microsofts Extensible Storage Engine (ESE), used for example in Active Directory, Exchange and Windows Update
+- SQLite2, discontinued since 2005 but still used by Oracle Solaris 10, PHP 5 and older embedded applications.
 - SQLite3, commonly used by applications to store configuration data
 
 For more information, please see [the documentation](https://docs.dissect.tools/en/latest/projects/dissect.database/index.html).
