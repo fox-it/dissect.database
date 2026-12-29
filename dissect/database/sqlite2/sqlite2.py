@@ -24,16 +24,16 @@ MAX_LOCAL_PAYLOAD = ((PAGE_SIZE - len(c_sqlite2.PageHdr)) // 4 - (len(c_sqlite2.
 
 
 class SQLite2:
-    """SQLite 2 database implementation.
+    """SQLite2 database implementation.
 
     All values in the rows of a table are strings, because that is how this version stores them. The only exception is a
     column that is declared as ``INTEGER PRIMARY KEY``. Changes in a journal are not rolled back.
 
     Args:
-        fh: The path or file-like object to open an SQLite 2 database on.
+        fh: The path or file-like object to open an SQLite2 database on.
 
     Raises:
-        ~dissect.database.sqlite2.exception.InvalidDatabase: If the file-like object does not look like an SQLite 2
+        ~dissect.database.sqlite2.exception.InvalidDatabase: If the file-like object does not look like an SQLite2
             database based on the header magic.
     """
 
@@ -212,11 +212,11 @@ class Cell(NamedTuple):
 
 
 class Row(SQLite3Row):
-    """A row in an SQLite 2 database."""
+    """A row in an SQLite2 database."""
 
 
 class Table(SQLite3Table):
-    """A table in an SQLite 2 database."""
+    """A table in an SQLite2 database."""
 
     sqlite: SQLite2
 

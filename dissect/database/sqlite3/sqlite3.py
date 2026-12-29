@@ -57,7 +57,7 @@ SQLITE3_HEADER_MAGIC = b"SQLite format 3\x00"
 
 
 class SQLite3:
-    """SQLite3 database class.
+    """SQLite3 database implementation.
 
     Loads a SQLite3 database from the given file-like object or path. If a path is provided (or can be deduced
     from the file-like object), a WAL file will be automatically looked for with a few common suffixes.

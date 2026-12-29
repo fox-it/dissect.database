@@ -1,5 +1,5 @@
 #!/bin/sh
-# Create the test data of SQLite 2, which needs a C compiler because distributions do not have this version anymore.
+# Create the test data of SQLite2, which needs a C compiler because distributions do not have this version anymore.
 #
 # Usage: make_sqlite2.sh OUTPUT_DIRECTORY
 set -eu

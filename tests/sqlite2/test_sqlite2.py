@@ -99,7 +99,7 @@ def test_sqlite2_many(name: str) -> None:
 
 
 def test_sqlite2_invalid() -> None:
-    """Test that files that are not an SQLite 2 database are recognised."""
+    """Test that files that are not an SQLite2 database are recognised."""
     with pytest.raises(InvalidDatabase, match="Invalid header magic"):
         SQLite2(BytesIO(b"SQLite format 3\x00".ljust(4096, b"\x00")))
 
@@ -121,7 +121,7 @@ def test_sqlite2_invalid() -> None:
     ],
 )
 def test_sqlite2_invalid_close(buf: bytes, match: str) -> None:
-    """Test that the file is closed if it was opened using a path and is not an SQLite 2 database."""
+    """Test that the file is closed if it was opened using a path and is not an SQLite2 database."""
     fh = BytesIO(buf)
     with patch.object(Path, "open", return_value=fh), pytest.raises(InvalidDatabase, match=match):
         SQLite2(Path("invalid.db"))
@@ -156,7 +156,7 @@ def test_sqlite2_corrupt(patches: dict[int, str], match: str) -> None:
 
 
 def test_sqlite2_invalid_sql() -> None:
-    """Test that a table with an invalid definition raises the exception of SQLite 2, and not the one of SQLite3."""
+    """Test that a table with an invalid definition raises the exception of SQLite2, and not the one of SQLite3."""
     buf = absolute_path("_data/sqlite2/little.db").read_bytes()
     buf = buf.replace(b"CREATE TABLE many (value VARCHAR(16))", b"CREATE TABLE many (value VARCHAR(16) ")
 
