@@ -24,7 +24,7 @@ MAX_LOCAL_PAYLOAD = ((PAGE_SIZE - len(c_sqlite2.PageHdr)) // 4 - (len(c_sqlite2.
 
 
 class SQLite2:
-    """SQLite 2 database class.
+    """SQLite 2 database implementation.
 
     All values in the rows of a table are strings, because that is how this version stores them. The only exception is a
     column that is declared as ``INTEGER PRIMARY KEY``. Changes in a journal are not rolled back.
