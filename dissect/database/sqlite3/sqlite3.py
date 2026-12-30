@@ -14,7 +14,8 @@ from dissect.database.sqlite3.exception import (
     InvalidPageType,
     NoCellData,
 )
-from dissect.database.sqlite3.util import parse_table_columns_constraints
+from dissect.database.sqlite3.journal import Journal
+from dissect.database.sqlite3.util import find_sidecar, parse_table_columns_constraints
 from dissect.database.sqlite3.wal import WAL
 
 if TYPE_CHECKING:
@@ -60,19 +61,24 @@ class SQLite3:
     """SQLite3 database implementation.
 
     Loads a SQLite3 database from the given file-like object or path. If a path is provided (or can be deduced
-    from the file-like object), a WAL file will be automatically looked for with a few common suffixes.
+    from the file-like object), a WAL file with the suffix ``-wal`` will be automatically looked for next to it.
     Optionally a WAL file-like object or path can be directly provided to read changes from the WAL (this takes
     priority over the aforementioned WAL lookup). Additionally, a specific checkpoint from the WAL can be applied.
+
+    By default the database is read as it is, which can include a part of the changes of an unfinished transaction. Use
+    ``journal`` to roll those back, like SQLite does when it opens the database.
 
     Args:
         fh: The path or file-like object to open a SQLite3 database on.
         wal: The path or file-like object to open a SQLite3 WAL file on.
         checkpoint: The checkpoint to apply from the WAL file. Can be a :class:`Checkpoint` object or an integer index.
+        journal: The path or file-like object of the journal to roll back an unfinished transaction with, or ``True`` to
+            look for one next to the database.
         validate_checksums: A boolean that sets whether to validate the checksum of frames when reading.
 
     Raises:
         ~dissect.database.sqlite3.exception.InvalidDatabase: If the file-like object does not look like a SQLite3
-            database based on the header magic.
+            database based on the header magic, or if the journal is invalid.
 
     References:
         - https://sqlite.org/fileformat2.html
@@ -84,6 +90,7 @@ class SQLite3:
         wal: WAL | Path | BinaryIO | None = None,
         checkpoint: Checkpoint | int | None = None,
         *,
+        journal: Journal | Path | BinaryIO | bool = False,
         validate_checksums: bool = False,
     ):
         if isinstance(fh, Path):
@@ -96,9 +103,21 @@ class SQLite3:
         self.path = path
         self.wal = None
         self.checkpoint = None
+        self.journal = None
         self.validate_checksums = validate_checksums
 
+        self.fh.seek(0)
         self.header = c_sqlite3.header(self.fh)
+
+        if journal is True:
+            journal = find_sidecar(path or fh, "-journal")
+
+        if journal:
+            self.journal = journal if isinstance(journal, Journal) else Journal(journal, self.header.page_size)
+            # The header is part of the first page, so the transaction can have changed or damaged that too
+            if (page := self.journal.get(1)) is not None:
+                self.header = c_sqlite3.header(page)
+
         if self.header.magic != SQLITE3_HEADER_MAGIC:
             raise InvalidDatabase("Invalid header magic")
 
@@ -111,22 +130,9 @@ class SQLite3:
         if self.usable_page_size < 480:
             raise InvalidDatabase("Usable page size is too small")
 
-        if wal:
+        # Check for a WAL sidecar next to the DB if none is given
+        if wal := wal or find_sidecar(path or fh, "-wal"):
             self.wal = wal if isinstance(wal, WAL) else WAL(wal)
-        else:
-            # Check for WAL sidecar next to the DB.
-            # If we have a path, we can deduce the WAL path.
-            # If we don't have a path, we can try to get it from the file handle.
-            if path is None:
-                # By deducing the path at this point and not earlier, we can keep the original passed
-                # path to indicate if we should close the file handle later on.
-                name = getattr(fh, "name", None)
-                path = Path(name) if name else None
-
-            if path is not None:
-                wal_path = path.with_name(f"{path.name}-wal")
-                if wal_path.exists() and wal_path.stat().st_size > 0:
-                    self.wal = WAL(wal_path)
 
         # If a checkpoint index was provided, resolve it to a Checkpoint object.
         if self.wal and isinstance(checkpoint, int):
@@ -142,7 +148,7 @@ class SQLite3:
         self.page = lru_cache(256)(self.page)
 
     def __repr__(self) -> str:
-        return f"<SQLite3 path={self.path} fh={self.fh} wal={self.wal} checkpoint={bool(self.checkpoint)} pages={self.page_count}>"  # noqa: E501
+        return f"<SQLite3 path={self.path} fh={self.fh} wal={self.wal} journal={self.journal} checkpoint={bool(self.checkpoint)} pages={self.page_count}>"  # noqa: E501
 
     def __enter__(self) -> Self:
         """Return ``self`` upon entering the runtime context."""
@@ -153,7 +159,7 @@ class SQLite3:
         return False
 
     def close(self) -> None:
-        """Close the database and WAL."""
+        """Close the database, WAL and journal."""
         # Only close DB handle if we opened it using a path
         if self.path is not None:
             self.fh.close()
@@ -161,13 +167,16 @@ class SQLite3:
         if self.wal is not None:
             self.wal.close()
 
+        if self.journal is not None:
+            self.journal.close()
+
     def checkpoints(self) -> Iterator[SQLite3]:
         """Yield instances of the database at all available checkpoints in the WAL file, if applicable."""
         if not self.wal:
             return
 
         for checkpoint in self.wal.checkpoints:
-            yield SQLite3(self.fh, self.wal, checkpoint)
+            yield SQLite3(self.fh, self.wal, checkpoint, journal=self.journal or False)
 
     def table(self, name: str) -> Table | None:
         name = name.lower()
@@ -207,6 +216,8 @@ class SQLite3:
         If a WAL is available, will first check if the WAL contains a more recent version of the page,
         otherwise it will read the page from the database file.
 
+        If a journal is available, its pages replace those that an unfinished transaction changed in the database file.
+
         References:
             - https://sqlite.org/fileformat2.html#reader_algorithm
         """
@@ -227,6 +238,10 @@ class SQLite3:
                 if (frame := commit.get(num)) and frame.is_valid(validate_checksums=self.validate_checksums):
                     data = frame.data
                     break
+
+        # SQLite rolls back the journal before it opens the WAL, so a page in the WAL is always newer
+        if data is None and self.journal is not None:
+            data = self.journal.get(num)
 
         if data is not None:
             if num == 1:

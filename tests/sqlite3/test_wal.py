@@ -51,6 +51,18 @@ def test_sqlite_wal_checkpoint(sqlite_db: Path, sqlite_wal: Path, db_as_path: bo
     db.close()
 
 
+def test_sqlite_checkpoints(sqlite_db: Path, sqlite_wal: Path) -> None:
+    """Test that the database is available at every checkpoint in the WAL, with the same journal."""
+    with sqlite3.SQLite3(sqlite_db, sqlite_wal, journal=io.BytesIO()) as db:
+        checkpoints = list(db.checkpoints())
+        assert len(checkpoints) == 4
+        assert all(checkpoint.journal is db.journal for checkpoint in checkpoints)
+
+        _assert_checkpoint_1(checkpoints[1])
+        _assert_checkpoint_2(checkpoints[2])
+        _assert_checkpoint_3(checkpoints[3])
+
+
 @pytest.mark.parametrize(
     ("db_as_path"),
     [pytest.param(True, id="db_as_path"), pytest.param(False, id="db_as_fh")],

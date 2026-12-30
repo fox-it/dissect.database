@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING, BinaryIO, NamedTuple
 
 from dissect.database.sqlite2.c_sqlite2 import c_sqlite2, c_sqlite2_endian
 from dissect.database.sqlite2.exception import InvalidDatabase, InvalidPageNumber, InvalidSQL
+from dissect.database.sqlite2.journal import Journal
 from dissect.database.sqlite3.exception import InvalidSQL as SQLite3InvalidSQL
 from dissect.database.sqlite3.sqlite3 import Row as SQLite3Row
 from dissect.database.sqlite3.sqlite3 import Table as SQLite3Table
+from dissect.database.sqlite3.util import find_sidecar
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -27,23 +29,43 @@ class SQLite2:
     """SQLite2 database implementation.
 
     All values in the rows of a table are strings, because that is how this version stores them. The only exception is a
-    column that is declared as ``INTEGER PRIMARY KEY``. Changes in a journal are not rolled back.
+    column that is declared as ``INTEGER PRIMARY KEY``.
+
+    By default the database is read as it is, which can include a part of the changes of an unfinished transaction. Use
+    ``journal`` to roll those back, like SQLite does when it opens the database.
 
     Args:
         fh: The path or file-like object to open an SQLite2 database on.
+        journal: The path or file-like object of the journal to roll back an unfinished transaction with, or ``True`` to
+            look for one next to the database.
 
     Raises:
         ~dissect.database.sqlite2.exception.InvalidDatabase: If the file-like object does not look like an SQLite2
-            database based on the header magic.
+            database based on the header magic, or if the journal is invalid.
     """
 
-    def __init__(self, fh: Path | BinaryIO):
+    def __init__(self, fh: Path | BinaryIO, *, journal: Journal | Path | BinaryIO | bool = False):
         self.path = fh if isinstance(fh, Path) else None
         self.fh = fh.open("rb") if isinstance(fh, Path) else fh
+        self.journal = None
 
         self.fh.seek(0)
         buf = self.fh.read(len(c_sqlite2.PageOne))
-        if not buf.startswith(c_sqlite2.SQLITE2_HEADER_MAGIC) or len(buf) != len(c_sqlite2.PageOne):
+
+        if journal is True:
+            journal = find_sidecar(fh, "-journal")
+
+        if journal:
+            try:
+                self.journal = journal if isinstance(journal, Journal) else Journal(journal)
+                # The header is part of the first page, so the transaction can have changed or damaged that too
+                if (page := self.journal.get(1)) is not None:
+                    buf = page
+            except Exception:
+                self.close()
+                raise
+
+        if not buf.startswith(c_sqlite2.SQLITE2_HEADER_MAGIC) or len(buf) < len(c_sqlite2.PageOne):
             self.close()
             raise InvalidDatabase("Invalid header magic")
 
@@ -62,7 +84,7 @@ class SQLite2:
         self.raw_page = lru_cache(256)(self.raw_page)
 
     def __repr__(self) -> str:
-        return f"<SQLite2 path={self.path} fh={self.fh}>"
+        return f"<SQLite2 path={self.path} fh={self.fh} journal={self.journal}>"
 
     def __enter__(self) -> Self:
         return self
@@ -72,10 +94,13 @@ class SQLite2:
         return False
 
     def close(self) -> None:
-        """Close the database."""
+        """Close the database and journal."""
         # Only close the file handle if we opened it using a path
         if self.path is not None:
             self.fh.close()
+
+        if self.journal is not None:
+            self.journal.close()
 
     def table(self, name: str) -> Table | None:
         """Return the table with the given name, or ``None`` if it does not exist."""
@@ -99,14 +124,17 @@ class SQLite2:
                 yield Table(self, type_, name, table_name, page, sql)
 
     def raw_page(self, num: int) -> bytes:
-        """Return the contents of a page.
+        """Return the contents of a page, which come from the journal if an unfinished transaction changed the page.
 
         Args:
             num: The page number, starting at 1.
         """
         if num >= 1:
-            self.fh.seek((num - 1) * PAGE_SIZE)
-            if len(buf := self.fh.read(PAGE_SIZE)) == PAGE_SIZE:
+            if self.journal is None or (buf := self.journal.get(num)) is None:
+                self.fh.seek((num - 1) * PAGE_SIZE)
+                buf = self.fh.read(PAGE_SIZE)
+
+            if len(buf) == PAGE_SIZE:
                 return buf
 
         raise InvalidPageNumber("Page number exceeds boundaries")

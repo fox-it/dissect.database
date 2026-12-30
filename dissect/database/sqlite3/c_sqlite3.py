@@ -48,6 +48,15 @@ struct page_header {
     uint8   fragmented_free_bytes;
 };
 
+struct journal_header {
+    char    magic[8];
+    uint32  page_count;         /* Number of pages in this segment, or 0xffffffff for all until the end of the file */
+    uint32  nonce;              /* Random number that is part of every checksum */
+    uint32  initial_size;       /* Size of the database in pages before the transaction */
+    uint32  sector_size;        /* The header has this size, and every segment starts at a multiple of it */
+    uint32  page_size;          /* Zero for versions before 3.5.8 */
+};
+
 struct wal_header {
     uint32  magic;
     uint32  version;

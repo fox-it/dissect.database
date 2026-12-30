@@ -9,6 +9,7 @@ sqlite2_def: __builtin__.str
 
 class _c_sqlite2(__cs__.cstruct):
     SQLITE2_HEADER_MAGIC: __typing__.Final = b"** This file contains an SQLite 2.1 database **\x00"
+    JOURNAL_HEADER_MAGIC: __typing__.Final = b"\xd9\xd5\x05\xf9 \xa1c\xd6"
     MAGIC: __typing__.Final = 0xDAE37528
     SQLITE_PAGE_SIZE: __typing__.Final = 1024
     SQLITE_N_BTREE_META: __typing__.Final = 10
@@ -68,6 +69,25 @@ class _c_sqlite2(__cs__.cstruct):
             nKeyHi: _c_sqlite2.uint8 | __builtin__.int | None = ...,
             nDataHi: _c_sqlite2.uint8 | __builtin__.int | None = ...,
             nData: _c_sqlite2.uint16 | __builtin__.int | None = ...,
+        ): ...
+        @__typing__.overload
+        def __init__(
+            self, fh: __builtin__.bytes | __builtin__.memoryview | __builtin__.bytearray | __typing__.BinaryIO, /
+        ): ...
+
+    class JournalHdr(__cs__.Structure):
+        magic: __cs__.CharArray
+        page_count: _c_sqlite2.uint32
+        nonce: _c_sqlite2.uint32
+        initial_size: _c_sqlite2.uint32
+        @__typing__.overload
+        def __init__(
+            self,
+            /,
+            magic: __cs__.CharArray | __builtin__.bytes | None = ...,
+            page_count: _c_sqlite2.uint32 | __builtin__.int | None = ...,
+            nonce: _c_sqlite2.uint32 | __builtin__.int | None = ...,
+            initial_size: _c_sqlite2.uint32 | __builtin__.int | None = ...,
         ): ...
         @__typing__.overload
         def __init__(

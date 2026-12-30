@@ -69,7 +69,30 @@ create() {
     } | "$work/$1/sqlite" "$2"
 }
 
+# Create a database of which the last transaction is not finished, because the journal still has to be deleted
+interrupt() {
+    rm -f "$work/crash.db" "$work/journal" "$work/output"
+    {
+        echo "CREATE TABLE test (id INTEGER PRIMARY KEY, value VARCHAR(16));"
+        for i in $(seq 10); do
+            echo "INSERT INTO test VALUES ($i, 'old $i');"
+        done
+        echo "BEGIN;"
+        echo "UPDATE test SET value = 'new ' || id;"
+        echo "CREATE TABLE other (id INTEGER);"
+        echo "SELECT 'ready';"
+        until grep -qs ready "$work/output"; do sleep 0.1; done
+        # The transaction ends by deleting the journal, but a second link keeps the contents
+        ln "$work/crash.db-journal" "$work/journal"
+        echo "COMMIT;"
+    } | "$work/$1/sqlite" "$work/crash.db" > "$work/output"
+    cp "$work/crash.db" "$2"
+    cp "$work/journal" "$2-journal"
+}
+
 build native 1
 build swapped 0
 create native "$out/little.db"
 create swapped "$out/big.db"
+interrupt native "$out/little-crash.db"
+interrupt swapped "$out/big-crash.db"

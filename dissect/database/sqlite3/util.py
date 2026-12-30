@@ -1,12 +1,32 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, BinaryIO
 
 from dissect.database.sqlite3.exception import InvalidSQL
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+
+def find_sidecar(fh: Path | BinaryIO, suffix: str) -> Path | None:
+    """Return the path of a file next to a database, or ``None`` if it does not exist or is empty.
+
+    Args:
+        fh: The path or file-like object of the database. The name of a file-like object is used as the path.
+        suffix: The part of the name that comes after the name of the database, for example ``-wal``.
+    """
+    if isinstance(fh, Path):
+        path = fh
+    elif (name := getattr(fh, "name", None)) and isinstance(name, str):
+        path = Path(name)
+    else:
+        # The name can also be empty, or the number of a file descriptor
+        return None
+
+    sidecar = path.with_name(f"{path.name}{suffix}")
+    return sidecar if sidecar.is_file() and sidecar.stat().st_size > 0 else None
 
 
 def split_sql_list(sql: str) -> Iterator[str]:

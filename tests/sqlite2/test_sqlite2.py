@@ -117,6 +117,7 @@ def test_sqlite2_invalid() -> None:
     ("buf", "match"),
     [
         (b"SQLite format 3\x00".ljust(1024, b"\x00"), "Invalid header magic"),
+        (b"** This file contains an SQLite 2.1 database **\x00", "Invalid header magic"),
         (b"** This file contains an SQLite 2.1 database **".ljust(1024, b"\x00"), "Invalid byte order magic"),
     ],
 )
