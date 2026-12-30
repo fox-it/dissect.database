@@ -33,3 +33,13 @@ def big_sqlite_db() -> Path:
 @pytest.fixture
 def big_sqlite_wal() -> Path:
     return absolute_path("_data/sqlite3/big.sqlite-wal")
+
+
+@pytest.fixture
+def crash_db() -> Path:
+    return absolute_path("_data/sqlite3/crash.sqlite")
+
+
+@pytest.fixture
+def crash_journal() -> Path:
+    return absolute_path("_data/sqlite3/crash.sqlite-journal")

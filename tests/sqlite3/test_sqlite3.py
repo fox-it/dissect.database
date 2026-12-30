@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 
 import pytest
 
-from dissect.database.sqlite3 import sqlite3
+from dissect.database.sqlite3 import InvalidDatabase, sqlite3
 from tests._util import absolute_path
 
 if TYPE_CHECKING:
@@ -94,6 +94,12 @@ def test_empty(empty_db: BinaryIO) -> None:
 
     assert s.encoding == "utf-8"
     assert len(list(s.tables())) == 0
+
+
+def test_sqlite_invalid() -> None:
+    """Test that a database of another version is recognised."""
+    with pytest.raises(InvalidDatabase, match="Invalid header magic"):
+        sqlite3.SQLite3(absolute_path("_data/sqlite2/little.db"))
 
 
 def test_cell_overflow_reserved_page_size_regression() -> None:

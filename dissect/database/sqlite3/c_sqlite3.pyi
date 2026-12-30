@@ -39,6 +39,7 @@ class _c_sqlite3(__cs__.cstruct):
         @overload
         def __init__(
             self,
+            /,
             magic: __cs__.CharArray | None = ...,
             page_size: _c_sqlite3.uint16 | None = ...,
             write_version: _c_sqlite3.uint8 | None = ...,
@@ -75,11 +76,33 @@ class _c_sqlite3(__cs__.cstruct):
         @overload
         def __init__(
             self,
+            /,
             flags: _c_sqlite3.uint8 | None = ...,
             first_freeblock: _c_sqlite3.uint16 | None = ...,
             cell_count: _c_sqlite3.uint16 | None = ...,
             cell_start: _c_sqlite3.uint16 | None = ...,
             fragmented_free_bytes: _c_sqlite3.uint8 | None = ...,
+        ): ...
+        @overload
+        def __init__(self, fh: bytes | memoryview | bytearray | BinaryIO, /): ...
+
+    class journal_header(__cs__.Structure):
+        magic: __cs__.CharArray
+        page_count: _c_sqlite3.uint32
+        nonce: _c_sqlite3.uint32
+        initial_size: _c_sqlite3.uint32
+        sector_size: _c_sqlite3.uint32
+        page_size: _c_sqlite3.uint32
+        @overload
+        def __init__(
+            self,
+            /,
+            magic: __cs__.CharArray | None = ...,
+            page_count: _c_sqlite3.uint32 | None = ...,
+            nonce: _c_sqlite3.uint32 | None = ...,
+            initial_size: _c_sqlite3.uint32 | None = ...,
+            sector_size: _c_sqlite3.uint32 | None = ...,
+            page_size: _c_sqlite3.uint32 | None = ...,
         ): ...
         @overload
         def __init__(self, fh: bytes | memoryview | bytearray | BinaryIO, /): ...
@@ -96,6 +119,7 @@ class _c_sqlite3(__cs__.cstruct):
         @overload
         def __init__(
             self,
+            /,
             magic: _c_sqlite3.uint32 | None = ...,
             version: _c_sqlite3.uint32 | None = ...,
             page_size: _c_sqlite3.uint32 | None = ...,
@@ -118,6 +142,7 @@ class _c_sqlite3(__cs__.cstruct):
         @overload
         def __init__(
             self,
+            /,
             page_number: _c_sqlite3.uint32 | None = ...,
             page_count: _c_sqlite3.uint32 | None = ...,
             salt1: _c_sqlite3.uint32 | None = ...,
